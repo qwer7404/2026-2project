@@ -17,17 +17,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.allyeojusyong.ui.home.SampleItem
+import com.example.allyeojusyong.ui.DeadlineViewModel
 import com.example.allyeojusyong.ui.state.AppStore
 import com.example.allyeojusyong.ui.theme.AppColors
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
-import java.util.UUID
 
 @Composable
-fun ResultScreen(onSave: () -> Unit, onRetry: () -> Unit, onBack: () -> Unit) {
+fun ResultScreen(viewModel: DeadlineViewModel, onSave: () -> Unit, onRetry: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val today = remember { LocalDate.now() }
     val draft = remember { AppStore.draft ?: AppStore.emptyDraft() }
@@ -54,7 +53,6 @@ fun ResultScreen(onSave: () -> Unit, onRetry: () -> Unit, onBack: () -> Unit) {
             Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // EX-02: AI가 마감일을 못 찾은 경우
             if (aiMissedDate) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -151,16 +149,13 @@ fun ResultScreen(onSave: () -> Unit, onRetry: () -> Unit, onBack: () -> Unit) {
                         } else if (d == null) {
                             error = "마감 날짜를 선택해 주세요."
                         } else {
-                            AppStore.add(
-                                SampleItem(
-                                    id = UUID.randomUUID().toString(),
-                                    title = title.trim(),
-                                    date = d,
-                                    time = time ?: LocalTime.of(23, 59),
-                                    source = draft.source,
-                                    summary = summary.trim(),
-                                    originalText = draft.originalText
-                                )
+                            viewModel.saveDeadline(
+                                title = title.trim(),
+                                date = d,
+                                time = time,
+                                summary = summary.trim(),
+                                originalText = draft.originalText,
+                                source = draft.source
                             )
                             AppStore.clearDraft()
                             onSave()

@@ -26,45 +26,25 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.allyeojusyong.data.Deadline
+import com.example.allyeojusyong.ui.DeadlineViewModel
 import com.example.allyeojusyong.ui.theme.AppColors
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.temporal.ChronoUnit
-
-/** 5단계에서 Room의 Deadline으로 교체할 임시 샘플 데이터 */
-data class SampleItem(
-    val id: String,
-    val title: String,
-    val date: LocalDate,
-    val time: LocalTime,
-    val source: String,
-    val done: Boolean = false,
-    val summary: String = "",
-    val originalText: String = "",
-    val memo: String = "",
-    val notify: Boolean = true
-)
-
-private fun sampleItems(today: LocalDate) = listOf(
-    SampleItem("1", "장학금 신청 마감", today.plusDays(3), LocalTime.of(17, 0), "공유"),
-    SampleItem("2", "캡스톤 중간보고서 제출", today, LocalTime.of(23, 30), "붙여넣기"),
-    SampleItem("3", "스터디 가이드 작성", today, LocalTime.of(14, 0), "직접"),
-    SampleItem("4", "공모전 접수", today.plusDays(5), LocalTime.of(18, 0), "공유"),
-    SampleItem("5", "독서 30분 인증", today, LocalTime.of(21, 30), "직접")
-)
 
 private val DOW = listOf("일", "월", "화", "수", "목", "금", "토")
 
 @Composable
-fun HomeScreen(onOpenDetail: (String) -> Unit) {
+fun HomeScreen(viewModel: DeadlineViewModel, onOpenDetail: (String) -> Unit) {
+    val all by viewModel.allDeadlines.collectAsState()
     val today = remember { LocalDate.now() }
     var selected by remember { mutableStateOf(today) }
-    val all = remember { mutableStateListOf<SampleItem>().apply { addAll(sampleItems(today)) } }
 
-    val dayItems = all
-        .filter { it.date == selected }
-        .sortedWith(compareBy({ it.done }, { it.time }))
-    val doneCount = dayItems.count { it.done }
+    // 선택된 날짜에 해당하는 항목만 필터링
+    val dayItems = all.filter { viewModel.getLocalDate(it.dueAt) == selected }
+        .sortedWith(compareBy({ it.isDone }, { viewModel.getLocalTime(it.dueAt) }))
+
+    val doneCount = dayItems.count { it.isDone }
 
     LazyColumn(
         modifier = Modifier
@@ -73,16 +53,22 @@ fun HomeScreen(onOpenDetail: (String) -> Unit) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { Header(remaining = dayItems.count { !it.done }) }
+        item { Header(remaining = dayItems.count { !it.isDone }) }
         item {
             WeekStrip(
                 today = today,
                 selected = selected,
-                hasDeadline = { d -> all.any { it.date == d && !it.done } },
+                hasDeadline = { d -> all.any { viewModel.getLocalDate(it.dueAt) == d && !it.isDone } },
                 onSelect = { selected = it }
             )
         }
-        item { RingCard(selected = selected, dayItems = dayItems) }
+        item {
+            RingCard(
+                selected = selected,
+                dayItems = dayItems,
+                viewModel = viewModel
+            )
+        }
         item {
             Row(
                 Modifier.fillMaxWidth(),
@@ -93,6 +79,7 @@ fun HomeScreen(onOpenDetail: (String) -> Unit) {
                 Text("$doneCount/${dayItems.size} 완료", fontSize = 13.sp, color = AppColors.SubText)
             }
         }
+
         if (dayItems.isEmpty()) {
             item {
                 Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
@@ -100,17 +87,16 @@ fun HomeScreen(onOpenDetail: (String) -> Unit) {
                 }
             }
         } else {
-            val timeline = dayItems.sortedBy { it.time }
-            val nextId = timeline.firstOrNull { !it.done }?.id
+            val timeline = dayItems.sortedBy { viewModel.getLocalTime(it.dueAt) }
+            val nextId = timeline.firstOrNull { !it.isDone }?.id
+
             items(timeline, key = { it.id }) { item ->
                 TimelineRow(
                     item = item,
                     today = today,
                     isNext = item.id == nextId,
-                    onToggle = {
-                        val i = all.indexOfFirst { it.id == item.id }
-                        if (i >= 0) all[i] = all[i].copy(done = !all[i].done)
-                    },
+                    viewModel = viewModel,
+                    onToggle = { viewModel.setDone(item.id, !item.isDone) },
                     onClick = { onOpenDetail(item.id) }
                 )
             }
@@ -145,7 +131,6 @@ private fun WeekStrip(
     hasDeadline: (LocalDate) -> Boolean,
     onSelect: (LocalDate) -> Unit
 ) {
-    // 오늘이 속한 주 (일요일 시작)
     val weekStart = today.minusDays((today.dayOfWeek.value % 7).toLong())
     val days = (0..6).map { weekStart.plusDays(it.toLong()) }
 
@@ -197,8 +182,10 @@ private fun WeekStrip(
 }
 
 @Composable
-private fun RingCard(selected: LocalDate, dayItems: List<SampleItem>) {
-    val next = dayItems.firstOrNull { !it.done }
+private fun RingCard(selected: LocalDate, dayItems: List<Deadline>, viewModel: DeadlineViewModel) {
+    val next = dayItems.firstOrNull { !it.isDone }
+    val nextTime = next?.let { viewModel.getLocalTime(it.dueAt) }
+
     Surface(shape = RoundedCornerShape(24.dp), color = AppColors.GreenCard, modifier = Modifier.fillMaxWidth()) {
         Row(
             Modifier.padding(20.dp),
@@ -210,21 +197,24 @@ private fun RingCard(selected: LocalDate, dayItems: List<SampleItem>) {
                     val stroke = 14.dp.toPx()
                     val topLeft = Offset(stroke / 2, stroke / 2)
                     val arcSize = Size(size.width - stroke, size.height - stroke)
+
                     drawArc(
                         color = AppColors.RingTrack, startAngle = 0f, sweepAngle = 360f,
                         useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke)
                     )
-                    dayItems.forEach {
-                        val frac = (it.time.hour + it.time.minute / 60f) / 24f
+
+                    dayItems.forEach { item ->
+                        val time = viewModel.getLocalTime(item.dueAt)
+                        val frac = (time.hour + time.minute / 60f) / 24f
                         drawArc(
-                            color = if (it.done) AppColors.RingDone else AppColors.RingActive,
+                            color = if (item.isDone) AppColors.RingDone else AppColors.RingActive,
                             startAngle = -90f + frac * 360f - 6f, sweepAngle = 12f,
                             useCenter = false, topLeft = topLeft, size = arcSize, style = Stroke(stroke)
                         )
                     }
                 }
                 Text(
-                    if (next != null) "%02d:%02d".format(next.time.hour, next.time.minute) else "-",
+                    if (nextTime != null) "%02d:%02d".format(nextTime.hour, nextTime.minute) else "-",
                     fontSize = 16.sp, fontWeight = FontWeight.Bold, color = AppColors.Ink
                 )
             }
@@ -245,24 +235,28 @@ private fun RingCard(selected: LocalDate, dayItems: List<SampleItem>) {
 
 @Composable
 private fun TimelineRow(
-    item: SampleItem,
+    item: Deadline,
     today: LocalDate,
     isNext: Boolean,
+    viewModel: DeadlineViewModel,
     onToggle: () -> Unit,
     onClick: () -> Unit
 ) {
-    val days = ChronoUnit.DAYS.between(today, item.date)
+    val itemDate = viewModel.getLocalDate(item.dueAt)
+    val itemTime = viewModel.getLocalTime(item.dueAt)
+
+    val days = ChronoUnit.DAYS.between(today, itemDate)
     val badge = when {
         days < 0 -> "지남"
         days == 0L -> "D-Day"
         else -> "D-$days"
     }
-    val urgent = !item.done && days in 0..3
+    val urgent = !item.isDone && days in 0..3
 
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         // 왼쪽 시간
         Text(
-            "%02d:%02d".format(item.time.hour, item.time.minute),
+            "%02d:%02d".format(itemTime.hour, itemTime.minute),
             fontSize = 12.sp,
             fontWeight = if (isNext) FontWeight.Bold else FontWeight.Normal,
             color = if (isNext) AppColors.Ink else AppColors.SubText,
@@ -270,7 +264,7 @@ private fun TimelineRow(
             modifier = Modifier.width(44.dp).padding(top = 15.dp)
         )
 
-        // 세로선 + 동그라미 (동그라미를 누르면 완료 체크)
+        // 세로선 + 동그라미
         Box(Modifier.width(36.dp).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.width(2.dp).fillMaxHeight().background(AppColors.CardBorder))
             Box(
@@ -280,20 +274,20 @@ private fun TimelineRow(
                     .clip(CircleShape)
                     .background(
                         when {
-                            item.done -> AppColors.Ink
+                            item.isDone -> AppColors.Ink
                             isNext -> Color.White
                             else -> AppColors.Background
                         }
                     )
                     .border(
                         width = if (isNext) 2.dp else 1.5.dp,
-                        color = if (item.done || isNext) AppColors.Ink else AppColors.RingDone,
+                        color = if (item.isDone || isNext) AppColors.Ink else AppColors.RingDone,
                         shape = CircleShape
                     )
                     .clickable { onToggle() },
                 contentAlignment = Alignment.Center
             ) {
-                if (item.done) {
+                if (item.isDone) {
                     Icon(
                         Icons.Default.Check,
                         contentDescription = "완료",
@@ -333,8 +327,8 @@ private fun TimelineRow(
                         item.title,
                         fontSize = if (isNext) 16.sp else 15.sp,
                         fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        color = if (item.done) AppColors.SubText else AppColors.Ink,
-                        textDecoration = if (item.done) TextDecoration.LineThrough else null,
+                        color = if (item.isDone) AppColors.SubText else AppColors.Ink,
+                        textDecoration = if (item.isDone) TextDecoration.LineThrough else null,
                         modifier = Modifier.weight(1f)
                     )
                     Surface(
@@ -352,7 +346,7 @@ private fun TimelineRow(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "${item.date.monthValue}월 ${item.date.dayOfMonth}일 · ${item.source}",
+                    "${itemDate.monthValue}월 ${itemDate.dayOfMonth}일 · ${item.source}",
                     fontSize = 12.sp,
                     color = AppColors.SubText
                 )

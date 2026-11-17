@@ -19,18 +19,24 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.allyeojusyong.ui.state.AppStore
+import com.example.allyeojusyong.ui.DeadlineViewModel
 import com.example.allyeojusyong.ui.theme.AppColors
 
 @Composable
-fun DetailScreen(id: String, onBack: () -> Unit) {
+fun DetailScreen(id: String, viewModel: DeadlineViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
-    val item = AppStore.get(id)
+
+    // DB의 전체 데이터 중 id가 일치하는 한 건을 찾음
+    val deadlines by viewModel.allDeadlines.collectAsState()
+    val item = deadlines.firstOrNull { it.id == id }
 
     if (item == null) {
         LaunchedEffect(Unit) { onBack() }
         return
     }
+
+    val itemDate = viewModel.getLocalDate(item.dueAt)
+    val itemTime = viewModel.getLocalTime(item.dueAt)
 
     var showOriginal by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
@@ -43,7 +49,7 @@ fun DetailScreen(id: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     showDelete = false
-                    AppStore.remove(id)
+                    viewModel.delete(id)
                     onBack()
                 }) { Text("삭제", color = AppColors.Danger) }
             },
@@ -76,7 +82,7 @@ fun DetailScreen(id: String, onBack: () -> Unit) {
         ) {
             OutlinedTextField(
                 value = item.title,
-                onValueChange = { v -> AppStore.update(id) { old -> old.copy(title = v) } },
+                onValueChange = { v -> viewModel.updateDeadline(item.copy(title = v)) },
                 modifier = Modifier.fillMaxWidth(),
                 textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AppColors.Ink),
                 shape = RoundedCornerShape(12.dp),
@@ -84,20 +90,26 @@ fun DetailScreen(id: String, onBack: () -> Unit) {
             )
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DDayChip(item.date, item.done)
+                DDayChip(itemDate, item.isDone)
                 PickerField(
-                    text = dateKo(item.date),
+                    text = dateKo(itemDate),
                     isPlaceholder = false,
                     onClick = {
-                        showDatePicker(context, item.date) { d -> AppStore.update(id) { old -> old.copy(date = d) } }
+                        showDatePicker(context, itemDate) { d ->
+                            val newDueAt = viewModel.toEpochMillis(d, itemTime)
+                            viewModel.updateDeadline(item.copy(dueAt = newDueAt))
+                        }
                     },
                     modifier = Modifier.weight(1f)
                 )
                 PickerField(
-                    text = timeKo(item.time),
+                    text = timeKo(itemTime),
                     isPlaceholder = false,
                     onClick = {
-                        showTimePicker(context, item.time) { t -> AppStore.update(id) { old -> old.copy(time = t) } }
+                        showTimePicker(context, itemTime) { t ->
+                            val newDueAt = viewModel.toEpochMillis(itemDate, t)
+                            viewModel.updateDeadline(item.copy(dueAt = newDueAt))
+                        }
                     }
                 )
             }
@@ -134,7 +146,7 @@ fun DetailScreen(id: String, onBack: () -> Unit) {
             FieldLabel("메모")
             OutlinedTextField(
                 value = item.memo,
-                onValueChange = { v -> AppStore.update(id) { old -> old.copy(memo = v) } },
+                onValueChange = { v -> viewModel.updateDeadline(item.copy(memo = v)) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp),
                 placeholder = { Text("메모를 입력하세요", color = AppColors.SubText) },
                 shape = RoundedCornerShape(12.dp),
@@ -148,8 +160,10 @@ fun DetailScreen(id: String, onBack: () -> Unit) {
             ) {
                 Text("마감 1일 전 알림", fontSize = 15.sp, color = AppColors.Ink)
                 Switch(
-                    checked = item.notify,
-                    onCheckedChange = { v -> AppStore.update(id) { old -> old.copy(notify = v) } },
+                    checked = item.notifyBefore > 0,
+                    onCheckedChange = { v ->
+                        viewModel.updateDeadline(item.copy(notifyBefore = if (v) 1 else 0))
+                    },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
                         checkedTrackColor = AppColors.Green
@@ -158,9 +172,9 @@ fun DetailScreen(id: String, onBack: () -> Unit) {
             }
 
             InkButton(
-                if (item.done) "완료 취소" else "완료로 표시",
+                if (item.isDone) "완료 취소" else "완료로 표시",
                 onClick = {
-                    AppStore.update(id) { old -> old.copy(done = !old.done) }
+                    viewModel.setDone(id, !item.isDone)
                     onBack()
                 },
                 modifier = Modifier.fillMaxWidth()

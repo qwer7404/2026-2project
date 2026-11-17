@@ -20,19 +20,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.allyeojusyong.ui.DeadlineViewModel
 import com.example.allyeojusyong.ui.state.AppStore
 import com.example.allyeojusyong.ui.theme.AppColors
 import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun CalendarScreen(onOpenDetail: (String) -> Unit, onAdd: () -> Unit) {
+fun CalendarScreen(viewModel: DeadlineViewModel, onOpenDetail: (String) -> Unit, onAdd: () -> Unit) {
     val today = remember { LocalDate.now() }
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var selected by remember { mutableStateOf(today) }
 
-    val all = AppStore.items
-    val dayItems = all.filter { it.date == selected }.sortedBy { it.time }
+    // Room DB에서 데이터 가져오기
+    val all by viewModel.allDeadlines.collectAsState()
+
+    // 선택한 날짜에 해당하는 항목만 필터링
+    val dayItems = all.filter { viewModel.getLocalDate(it.dueAt) == selected }
+        .sortedBy { viewModel.getLocalTime(it.dueAt) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(AppColors.Background),
@@ -99,7 +104,7 @@ fun CalendarScreen(onOpenDetail: (String) -> Unit, onAdd: () -> Unit) {
                 }
                 Spacer(Modifier.height(4.dp))
 
-                val offset = month.atDay(1).dayOfWeek.value % 7   // 일요일 시작
+                val offset = month.atDay(1).dayOfWeek.value % 7
                 val len = month.lengthOfMonth()
                 val rows = (offset + len + 6) / 7
                 repeat(rows) { r ->
@@ -108,10 +113,10 @@ fun CalendarScreen(onOpenDetail: (String) -> Unit, onAdd: () -> Unit) {
                             val day = r * 7 + c - offset + 1
                             if (day in 1..len) {
                                 val date = month.atDay(day)
-                                val onDate = all.filter { it.date == date }
+                                val onDate = all.filter { viewModel.getLocalDate(it.dueAt) == date }
                                 val marker = when {
                                     onDate.isEmpty() -> 0
-                                    onDate.any { !it.done } -> 1
+                                    onDate.any { !it.isDone } -> 1
                                     else -> 2
                                 }
                                 DayCell(
@@ -149,6 +154,7 @@ fun CalendarScreen(onOpenDetail: (String) -> Unit, onAdd: () -> Unit) {
             }
         } else {
             items(dayItems, key = { it.id }) { item ->
+                val time = viewModel.getLocalTime(item.dueAt)
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = AppColors.Card,
@@ -160,8 +166,8 @@ fun CalendarScreen(onOpenDetail: (String) -> Unit, onAdd: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
-                            checked = item.done,
-                            onCheckedChange = { AppStore.update(item.id) { old -> old.copy(done = !old.done) } },
+                            checked = item.isDone,
+                            onCheckedChange = { viewModel.setDone(item.id, !item.isDone) },
                             colors = CheckboxDefaults.colors(checkedColor = AppColors.Ink)
                         )
                         Text(
@@ -169,10 +175,10 @@ fun CalendarScreen(onOpenDetail: (String) -> Unit, onAdd: () -> Unit) {
                             modifier = Modifier.weight(1f),
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (item.done) AppColors.SubText else AppColors.Ink,
-                            textDecoration = if (item.done) TextDecoration.LineThrough else null
+                            color = if (item.isDone) AppColors.SubText else AppColors.Ink,
+                            textDecoration = if (item.isDone) TextDecoration.LineThrough else null
                         )
-                        Text(timeKo(item.time), fontSize = 12.sp, color = AppColors.SubText)
+                        Text(timeKo(time), fontSize = 12.sp, color = AppColors.SubText)
                         Spacer(Modifier.width(10.dp))
                     }
                 }

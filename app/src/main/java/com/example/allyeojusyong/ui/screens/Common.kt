@@ -18,16 +18,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.allyeojusyong.data.Deadline
 import com.example.allyeojusyong.ui.theme.AppColors
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 private val KDOW = listOf("월", "화", "수", "목", "금", "토", "일")
+private val SEOUL_ZONE: ZoneId = ZoneId.of("Asia/Seoul")
 
 fun dowKo(d: LocalDate) = KDOW[d.dayOfWeek.value - 1]
 fun dateKo(d: LocalDate) = "${d.year}년 ${d.monthValue}월 ${d.dayOfMonth}일 (${dowKo(d)})"
 fun timeKo(t: LocalTime) = "%02d:%02d".format(t.hour, t.minute)
+
+fun Deadline.dueDate(): LocalDate =
+    Instant.ofEpochMilli(dueAt).atZone(SEOUL_ZONE).toLocalDate()
+
+fun Deadline.dueTime(): LocalTime =
+    Instant.ofEpochMilli(dueAt).atZone(SEOUL_ZONE).toLocalTime()
+
+fun toEpochMillis(date: LocalDate, time: LocalTime): Long =
+    LocalDateTime.of(date, time).atZone(SEOUL_ZONE).toInstant().toEpochMilli()
 
 fun dDayText(date: LocalDate, today: LocalDate = LocalDate.now()): String {
     val d = ChronoUnit.DAYS.between(today, date)
