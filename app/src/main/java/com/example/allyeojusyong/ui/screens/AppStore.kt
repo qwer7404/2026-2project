@@ -2,7 +2,6 @@ package com.example.allyeojusyong.ui.state
 
 import android.content.Context
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.example.allyeojusyong.data.AppDatabase
@@ -39,9 +38,6 @@ object AppStore {
     var draft by mutableStateOf<Draft?>(null)
     var presetDate: LocalDate? = null
 
-    // 설정 (8단계에서 DataStore로 교체)
-    var notifyEnabled by mutableStateOf(true)
-    val notifyTimes = mutableStateListOf("1일 전", "3시간 전")
 
     fun emptyDraft(source: String = "직접") = Draft("", "", null, null, "", source)
 
