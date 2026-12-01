@@ -158,7 +158,7 @@ fun DetailScreen(id: String, viewModel: DeadlineViewModel, onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("마감 1일 전 알림", fontSize = 15.sp, color = AppColors.Ink)
+                Text("이 마감 알람 받기", fontSize = 15.sp, color = AppColors.Ink)
                 Switch(
                     checked = item.notifyBefore > 0,
                     onCheckedChange = { v ->
