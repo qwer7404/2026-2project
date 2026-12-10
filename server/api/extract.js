@@ -6,6 +6,21 @@ const MAX_TOTAL_BASE64 = 4000000; // 약 3MB. Vercel 요청 크기 제한(4.5MB)
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const PDF_TYPE = "application/pdf";
 
+// 남용 방지: 같은 IP는 10분에 20번까지만 (웹 체험 페이지는 누구나 열 수 있어서)
+// shortcut: 서버 인스턴스 메모리에만 기록해서 인스턴스가 바뀌면 초기화됨, 정확한 제한이 필요하면 Vercel KV 같은 저장소로 옮길 것
+const RATE_LIMIT = 20;
+const RATE_WINDOW_MS = 10 * 60 * 1000;
+const hits = new Map();
+
+function tooMany(ip, now = Date.now()) {
+  const recent = (hits.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (recent.length >= RATE_LIMIT) { hits.set(ip, recent); return true; }
+  recent.push(now);
+  hits.set(ip, recent);
+  if (hits.size > 5000) hits.clear(); // 메모리가 끝없이 늘지 않게
+  return false;
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "POST only" });
@@ -15,6 +30,11 @@ module.exports = async function handler(req, res) {
   const appKey = process.env.APP_KEY;
   if (appKey && req.headers["x-app-key"] !== appKey) {
     return res.status(401).json({ error: "unauthorized" });
+  }
+
+  const ip = String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "unknown").split(",")[0].trim();
+  if (tooMany(ip)) {
+    return res.status(429).json({ error: "too_many_requests" });
   }
 
   const body = req.body || {};
@@ -73,7 +93,7 @@ module.exports = async function handler(req, res) {
     "- title: 무엇을 해야 하는지 30자 이내로 짧게 쓴다.",
     "- dueDate: '이번 주 금요일', '내일' 같은 표현은 오늘 날짜 기준으로 계산한다. 연도가 없으면 오늘 이후 가장 가까운 날짜로 본다.",
     "- 날짜를 알 수 없으면 dueDate는 null이다. 날짜를 지어내지 마.",
-    "- dueTime: 시간이 있으면 24시간제 HH:mm, 없으면 null.",
+    "- dueTime: 시간이 있으면 24시간제 HH:mm, 없으면 null. \"N일 자정까지\"는 N일 밤 끝이므로 dueDate는 N일, dueTime은 23:59로 한다.",
     "- summary: 한국어 1~2문장, 80자 이내.",
   ].join("\n");
 
@@ -142,3 +162,5 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: "server_error" });
   }
 };
+
+module.exports.tooMany = tooMany; // 테스트용
