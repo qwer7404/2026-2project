@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- 안드로이드 앱 아이콘과 같은 그림: 초록 배경 + 흰 종 -->
+  <rect width="108" height="108" fill="#4C7A50"/>
+  <circle cx="54" cy="30" r="3.5" fill="#fff"/>
+  <path fill="#fff" d="M54,34C43.5,34 38,42 38,51.5L38,61L33,67L33,70L75,70L75,67L70,61L70,51.5C70,42 64.5,34 54,34Z"/>
+  <path fill="#F0EFE6" d="M47.5,73L60.5,73A6.5,6.5 0,0 1,47.5 73Z"/>
+  <path fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" d="M76,38A17,17 0,0 1,81 52M28,52A17,17 0,0 1,33 38"/>
+</svg>
