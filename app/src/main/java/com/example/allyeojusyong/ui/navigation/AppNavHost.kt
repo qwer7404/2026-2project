@@ -34,6 +34,7 @@ object Routes {
     const val INPUT = "input"
     const val LOADING = "loading"
     const val RESULT = "result"
+    const val MULTI = "multi"   // AI가 마감을 여러 개 찾았을 때 체크 목록
     const val DETAIL = "detail/{id}"
     fun detail(id: String) = "detail/$id"
 }
@@ -52,10 +53,12 @@ fun AppNavHost(viewModel: DeadlineViewModel, shareTick: Int=0, startDestination:
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val isTopLevel = tabs.any { it.route == route }
-    // 다른 앱에서 공유하기로 들어오면 홈을 깔아 둔 채로 바로 분석 화면으로 이동
+    // 다른 앱에서 공유하기로 들어오면 홈을 깔아 둔 채로
+    // 글은 바로 분석 화면으로, 사진은 코멘트를 달 수 있게 입력 화면으로 이동
     LaunchedEffect(shareTick) {
         if (shareTick > 0) {
-            nav.navigate(Routes.LOADING) {
+            val target = if (AppStore.attachments.isNotEmpty()) Routes.INPUT else Routes.LOADING
+            nav.navigate(target) {
                 launchSingleTop = true
             }
         }
@@ -135,8 +138,8 @@ fun AppNavHost(viewModel: DeadlineViewModel, shareTick: Int=0, startDestination:
             }
             composable(Routes.LOADING) {
                 LoadingScreen(
-                    onSuccess = {
-                        nav.navigate(Routes.RESULT) {
+                    onSuccess = { multiple ->
+                        nav.navigate(if (multiple) Routes.MULTI else Routes.RESULT) {
                             popUpTo(Routes.LOADING) { inclusive = true }
                         }
                     },
@@ -152,6 +155,13 @@ fun AppNavHost(viewModel: DeadlineViewModel, shareTick: Int=0, startDestination:
                             popUpTo(Routes.RESULT) { inclusive = true }
                         }
                     },
+                    onBack = { nav.popBackStack() }
+                )
+            }
+            composable(Routes.MULTI) {
+                MultiResultScreen(
+                    viewModel = viewModel,
+                    onSave = { nav.popBackStack(Routes.HOME, inclusive = false) },
                     onBack = { nav.popBackStack() }
                 )
             }

@@ -3,8 +3,12 @@ package com.example.allyeojusyong
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
+import androidx.core.content.IntentCompat
+import com.example.allyeojusyong.network.ImageUtil
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -83,13 +87,28 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleShareIntent(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val type = intent.type ?: return
+        if (type == "text/plain") {
             val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
             if (!sharedText.isNullOrBlank()) {
+                AppStore.attachments.clear()
                 AppStore.inputText = sharedText
                 AppStore.source = "공유"
                 shareTick++
             }
+        } else if (type.startsWith("image/") || type == ImageUtil.PDF) {
+            // 사진·PDF 공유: 첨부로 넣고, 입력 화면에서 코멘트를 달 수 있게 한다
+            val uri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java) ?: return
+            ImageUtil.loadAttachment(this, uri, type)
+                .onSuccess {
+                    AppStore.attachments.clear()
+                    AppStore.attachments.add(it)
+                    AppStore.inputText = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+                    AppStore.source = "공유"
+                    shareTick++
+                }
+                .onFailure { Toast.makeText(this, it.message, Toast.LENGTH_SHORT).show() }
         }
     }
 }

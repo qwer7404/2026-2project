@@ -1,6 +1,7 @@
 package com.example.allyeojusyong.alarm
 
 import android.Manifest
+import com.example.allyeojusyong.R
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -67,7 +68,7 @@ class AlarmReceiver : BroadcastReceiver() {
         )
 
         val notification = NotificationCompat.Builder(context, DeadlineAlarm.CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("⏰ $title")
             .setContentText(DeadlineAlarm.message(whenText))
             .setPriority(NotificationCompat.PRIORITY_MAX)
