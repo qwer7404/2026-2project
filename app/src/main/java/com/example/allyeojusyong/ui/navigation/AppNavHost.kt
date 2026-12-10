@@ -9,12 +9,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -27,6 +26,7 @@ import com.example.allyeojusyong.ui.screens.*
 import com.example.allyeojusyong.ui.state.AppStore
 import com.example.allyeojusyong.ui.theme.AppColors
 
+
 object Routes {
     const val HOME = "home"
     const val CALENDAR = "calendar"
@@ -34,8 +34,9 @@ object Routes {
     const val INPUT = "input"
     const val LOADING = "loading"
     const val RESULT = "result"
+    const val MULTI = "multi"   // AI가 마감을 여러 개 찾았을 때 체크 목록
     const val DETAIL = "detail/{id}"
-    fun detail(id: String) = "detail/\$id"
+    fun detail(id: String) = "detail/$id"
 }
 
 private data class Tab(val route: String, val label: String, val icon: ImageVector)
@@ -47,13 +48,21 @@ private val tabs = listOf(
 )
 
 @Composable
-fun AppNavHost(viewModel: DeadlineViewModel) {
-    val context = LocalContext.current
-
+fun AppNavHost(viewModel: DeadlineViewModel, shareTick: Int=0, startDestination: String = Routes.HOME) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val isTopLevel = tabs.any { it.route == route }
+    // 다른 앱에서 공유하기로 들어오면 홈을 깔아 둔 채로
+    // 글은 바로 분석 화면으로, 사진은 코멘트를 달 수 있게 입력 화면으로 이동
+    LaunchedEffect(shareTick) {
+        if (shareTick > 0) {
+            val target = if (AppStore.attachments.isNotEmpty()) Routes.INPUT else Routes.LOADING
+            nav.navigate(target) {
+                launchSingleTop = true
+            }
+        }
+    }
 
     Scaffold(
         containerColor = AppColors.Background,
@@ -97,18 +106,18 @@ fun AppNavHost(viewModel: DeadlineViewModel) {
     ) { padding ->
         NavHost(
             navController = nav,
-            startDestination = Routes.HOME,
+            startDestination = startDestination,
             modifier = Modifier.padding(padding)
         ) {
             composable(Routes.HOME) {
                 HomeScreen(
-                    viewModel = viewModel, // viewModel 전달
+                    viewModel = viewModel,
                     onOpenDetail = { nav.navigate(Routes.detail(it)) }
                 )
             }
             composable(Routes.CALENDAR) {
                 CalendarScreen(
-                    viewModel = viewModel, // viewModel 전달
+                    viewModel = viewModel,
                     onOpenDetail = { nav.navigate(Routes.detail(it)) },
                     onAdd = { nav.navigate(Routes.INPUT) }
                 )
@@ -129,8 +138,8 @@ fun AppNavHost(viewModel: DeadlineViewModel) {
             }
             composable(Routes.LOADING) {
                 LoadingScreen(
-                    onSuccess = {
-                        nav.navigate(Routes.RESULT) {
+                    onSuccess = { multiple ->
+                        nav.navigate(if (multiple) Routes.MULTI else Routes.RESULT) {
                             popUpTo(Routes.LOADING) { inclusive = true }
                         }
                     },
@@ -139,7 +148,7 @@ fun AppNavHost(viewModel: DeadlineViewModel) {
             }
             composable(Routes.RESULT) {
                 ResultScreen(
-                    viewModel = viewModel, // viewModel 전달
+                    viewModel = viewModel,
                     onSave = { nav.popBackStack(Routes.HOME, inclusive = false) },
                     onRetry = {
                         nav.navigate(Routes.LOADING) {
@@ -149,13 +158,20 @@ fun AppNavHost(viewModel: DeadlineViewModel) {
                     onBack = { nav.popBackStack() }
                 )
             }
+            composable(Routes.MULTI) {
+                MultiResultScreen(
+                    viewModel = viewModel,
+                    onSave = { nav.popBackStack(Routes.HOME, inclusive = false) },
+                    onBack = { nav.popBackStack() }
+                )
+            }
             composable(
                 Routes.DETAIL,
                 arguments = listOf(navArgument("id") { type = NavType.StringType })
             ) { backStack ->
                 DetailScreen(
                     id = backStack.arguments?.getString("id") ?: "",
-                    viewModel = viewModel, // viewModel 전달
+                    viewModel = viewModel,
                     onBack = { nav.popBackStack() }
                 )
             }

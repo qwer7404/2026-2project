@@ -20,7 +20,7 @@ data class Deadline(
     val source: String = "직접",    // 공유 / 붙여넣기 / 직접
     val originalText: String = "", // 원문 (동기화 때도 서버에는 올리지 않을 예정)
     val isDone: Boolean = false,
-    val notifyBefore: Int = 0,     // 알림 시점 설정 (제안서 6.2)
+    val notifyBefore: Int = 1,     // 이 마감 알람 켜짐(1)/꺼짐(0). 시점은 설정 화면 값을 따름
     val updatedAt: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false
 )

@@ -138,7 +138,7 @@ fun ResultScreen(viewModel: DeadlineViewModel, onSave: () -> Unit, onRetry: () -
                     "다시 추출",
                     onClick = onRetry,
                     modifier = Modifier.weight(1f),
-                    enabled = AppStore.inputText.isNotBlank()
+                    enabled = AppStore.inputText.isNotBlank() || AppStore.attachments.isNotEmpty()
                 )
                 InkButton(
                     "저장",

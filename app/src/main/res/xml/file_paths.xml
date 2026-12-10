@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 카메라 촬영 사진을 임시로 저장할 위치 (앱 캐시 폴더/camera) -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+</paths>
