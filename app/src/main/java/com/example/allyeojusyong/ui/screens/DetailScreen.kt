@@ -110,7 +110,9 @@ fun DetailScreen(id: String, viewModel: DeadlineViewModel, onBack: () -> Unit) {
                             val newDueAt = viewModel.toEpochMillis(itemDate, t)
                             viewModel.updateDeadline(item.copy(dueAt = newDueAt))
                         }
-                    }
+                    },
+                    // 폭을 정하지 않으면 시간 칸이 줄 전체를 차지해 날짜 칸이 사라진다
+                    modifier = Modifier.width(96.dp)
                 )
             }
 
